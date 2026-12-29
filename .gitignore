@@ -1,0 +1,6 @@
+.ace/
+__pycache__/
+*.pyc
+*.sqlite3*
+.venv/
+*.mp4

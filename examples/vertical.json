@@ -1,0 +1,12 @@
+{
+  "id":"first-light",
+  "brief":"A quiet abstract motion study progressing from darkness toward an illuminated horizon. Offline technical animatic.",
+  "format":{"width":1080,"height":1920,"fps":24,"frames":432},
+  "budget_cents":0,
+  "shots":[
+    {"id":"s01","start":0,"end":96,"prompt":"Establish a dark field","look":"midnight blue","camera":"wide","provider":"animatic"},
+    {"id":"s02","start":96,"end":204,"prompt":"A geometric form emerges","look":"deep indigo","camera":"medium","provider":"animatic"},
+    {"id":"s03","start":204,"end":324,"prompt":"Light reaches the horizon","look":"warm amber","camera":"close","provider":"animatic"},
+    {"id":"s04","start":324,"end":432,"prompt":"Hold on the completed form","look":"pale gold","camera":"wide","provider":"animatic"}
+  ]
+}
