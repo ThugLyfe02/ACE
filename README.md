@@ -64,3 +64,16 @@ Review records are bound to the actual take digest and reviewer ID; duplicate re
 - P2: controlled draft/refine experiments, held-out quality/cost benchmark, provenance-aware retrieval, GPU admission based on measured capacity. No automatic self-modification or cross-project data disclosure.
 
 Operational boundary: single-machine SQLite, local trusted operator, no distributed worker service, no external publication, no online learning, no production GPU validation. CI is configured for the offline real-media regression suite.
+
+## Compiling briefs and planning revisions
+
+```bash
+python -m ace plan examples/brief.json > plan.json
+python -m ace init plan.json
+python -m ace revision examples/vertical.json plan.json
+```
+
+The deterministic planner allocates weighted beats to exact integer frame ranges
+with stable tie-breaking. The revision command reports changed shots, affected
+cut boundaries and editorial invalidation; it doesn't silently reuse artifacts.
+Creative beats are supplied by the user, not hallucinated by a simulated agent.

@@ -9,6 +9,7 @@ from ace.store import Ledger
 from ace.engine import work
 from ace.media import verified, probe
 from ace.feedback import record, insights
+from ace.planner import allocate,compile_brief,revision_plan
 
 def spec():
     p=json.loads((Path(__file__).parents[1]/"examples/vertical.json").read_text())
@@ -42,6 +43,26 @@ class Contracts(unittest.TestCase):
     def test_rights(self):
         p=spec(); p["assets"]=[{"id":"a","path":"a.png","sha256":"a"*64,"rights":"unknown","source":"x"}]
         with self.assertRaises(ValueError): validate(p)
+
+class Planner(unittest.TestCase):
+    def test_exact_allocation_and_ties(self):
+        self.assertEqual(allocate(8,[1,1,1]),[3,3,2])
+        self.assertEqual(sum(allocate(432,[1,2,3,4])),432)
+        with self.assertRaises(ValueError): allocate(2,[1,1,1])
+    def test_compile(self):
+        p=spec(); beats=[]
+        for shot in p.pop("shots"):
+            shot.pop("start"); shot.pop("end"); shot["weight"]=1; beats.append(shot)
+        p["beats"]=beats
+        s=compile_brief(p)
+        self.assertEqual(s["shots"][1]["start"],12)
+        self.assertEqual(s["shots"][1]["end"],24)
+    def test_revision(self):
+        p=spec(); n=copy.deepcopy(p); n["id"]="revision"; n["shots"][1]["look"]="new"
+        r=revision_plan(p,n)
+        self.assertEqual(r["changed_shots"],["s02"])
+        self.assertEqual(r["affected_boundaries"],["s01:s02"])
+        self.assertFalse(r["reuse_performed"])
 
 class State(unittest.TestCase):
     def setUp(self):
