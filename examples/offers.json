@@ -1,0 +1,5 @@
+[
+  {"provider":"animatic","enabled":true,"authorized":true,"cost_cents":0,"gpu_count":0,"vram_mb":0},
+  {"provider":"magi2","enabled":false,"authorized":false,"cost_cents":250,"gpu_count":0,"vram_mb":0},
+  {"provider":"magi2-preview","enabled":false,"authorized":false,"cost_cents":100,"gpu_count":0,"vram_mb":0}
+]

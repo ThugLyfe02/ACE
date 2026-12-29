@@ -14,6 +14,10 @@ CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,spec TEXT NOT NULL, spec
 CREATE TABLE IF NOT EXISTS tasks(project TEXT NOT NULL,id TEXT NOT NULL, role TEXT NOT NULL, deps TEXT NOT NULL,
  cost INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
  token TEXT, lease_until REAL, result TEXT, error TEXT, PRIMARY KEY(project,id));
+CREATE TABLE IF NOT EXISTS executions(
+ project TEXT NOT NULL,task TEXT NOT NULL,attempt TEXT NOT NULL,
+ provider TEXT NOT NULL,elapsed_ms INTEGER NOT NULL,estimated_cents INTEGER NOT NULL,
+ status TEXT NOT NULL,artifact TEXT, PRIMARY KEY(project,task,attempt));
 CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL,
  task TEXT, kind TEXT NOT NULL, ts REAL NOT NULL, data TEXT NOT NULL);
 """
@@ -48,6 +52,8 @@ class Ledger:
             if existing:
                 if existing[0] != h: raise ValueError("project ID already bound to different spec")
                 return h
+            if "parent" in spec:
+                self.project(spec["parent"])
             self.db.execute("INSERT INTO projects(id,spec,spec_hash,budget) VALUES(?,?,?,?)",(p,canonical(spec),h,spec["budget_cents"]))
             self.db.executemany("INSERT INTO tasks(project,id,role,deps,cost) VALUES(?,?,?,?,?)",
                                 [(p,i,r,canonical(d),c) for i,r,d,c in graph(spec)])
@@ -106,7 +112,7 @@ class Ledger:
                 return dict(t,token=token,attempts=t["attempts"]+1)
             return None
 
-    def finish(self,p,task,token,*,result=None,error=None,now=None):
+    def finish(self,p,task,token,*,result=None,error=None,now=None,elapsed_ms=None):
         now=time.time() if now is None else now
         with self.tx():
             project=self.project(p)
@@ -120,6 +126,11 @@ class Ledger:
             else: raise ValueError("completion requires result or error")
             self.db.execute("UPDATE tasks SET status=?,result=?,error=?,token=NULL WHERE project=? AND id=?",
                             (status,canonical(result) if result is not None else None,error,p,task))
+            if elapsed_ms is not None and task.startswith("render:"):
+                shot=next(s for s in json.loads(project["spec"])["shots"] if "render:"+s["id"]==task)
+                self.db.execute("INSERT INTO executions VALUES(?,?,?,?,?,?,?,?)",
+                    (p,task,token,shot["provider"],elapsed_ms,row["cost"],"error" if error else "done",
+                     result.get("sha256") if result else None))
             self.event(p,task,status,{"error":error} if error else {"result":result})
 
     def evidence(self,p,task):

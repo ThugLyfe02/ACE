@@ -44,8 +44,9 @@ def contained(root, path):
     return result
 
 def validate(spec):
-    keys(spec, ("id", "brief", "format", "budget_cents", "shots"), ("assets", "max_attempts"))
+    keys(spec, ("id", "brief", "format", "budget_cents", "shots"), ("assets", "max_attempts", "world", "parent"))
     identifier(spec["id"]); string(spec["brief"])
+    if "parent" in spec and identifier(spec["parent"])==spec["id"]: raise ValueError("self revision")
     integer(spec["budget_cents"], 0, 100_000_000)
     integer(spec.get("max_attempts", 2), 1, 5)
     fmt = spec["format"]
@@ -69,7 +70,7 @@ def validate(spec):
     if not isinstance(shots, list) or not 1 <= len(shots) <= 200: raise ValueError("shot list")
     pos = 0; seen = set()
     for shot in shots:
-        keys(shot, ("id", "start", "end", "prompt", "look", "camera", "provider"), ("assets", "seed", "cost_cents", "aspect", "transition"))
+        keys(shot, ("id", "start", "end", "prompt", "look", "camera", "provider"), ("assets", "seed", "cost_cents", "aspect", "transition", "world"))
         i = identifier(shot["id"])
         if i in seen: raise ValueError("duplicate shot")
         seen.add(i)
@@ -87,6 +88,8 @@ def validate(spec):
         if shot.get("transition", "cut") not in ("cut", "match"): raise ValueError("unknown transition")
         if shot.get("aspect", "16:9") not in ("16:9","9:16","4:3","3:4","1:1","21:9"): raise ValueError("unsupported aspect")
     if pos != fmt["frames"]: raise ValueError("shot coverage does not equal master")
+    from .world import compile_world
+    compile_world(spec)
     return spec
 
 def validate_assets(spec, root):

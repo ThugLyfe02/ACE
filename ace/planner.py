@@ -18,11 +18,11 @@ def allocate(total, weights):
     return frames
 
 def compile_brief(brief):
-    keys(brief,("id","brief","format","budget_cents","beats"),("assets","max_attempts"))
+    keys(brief,("id","brief","format","budget_cents","beats"),("assets","max_attempts","world","parent"))
     beats=brief["beats"]
     if not isinstance(beats,list) or not 1<=len(beats)<=200: raise ValueError("beat count")
     for b in beats:
-        keys(b,("id","weight","prompt","look","camera","provider"),("assets","seed","cost_cents","aspect","transition"))
+        keys(b,("id","weight","prompt","look","camera","provider"),("assets","seed","cost_cents","aspect","transition","world"))
     frames=allocate(brief["format"]["frames"],[b["weight"] for b in beats])
     pos=0; shots=[]
     for b,n in zip(beats,frames):
@@ -37,7 +37,9 @@ def revision_plan(old,new):
     if old["id"]==new["id"]: raise ValueError("revision needs new project id")
     old_shots={s["id"]:s for s in old["shots"]}
     globals_changed=any(old.get(k)!=new.get(k) for k in ("format","assets","brief"))
-    changed=[s["id"] for s in new["shots"] if globals_changed or old_shots.get(s["id"])!=s]
+    from .world import compile_world
+    before,after=compile_world(old),compile_world(new)
+    changed=[s["id"] for s in new["shots"] if globals_changed or old_shots.get(s["id"])!=s or before.get(s["id"])!=after.get(s["id"])]
     boundaries=[f"{a['id']}:{b['id']}" for a,b in zip(new["shots"],new["shots"][1:]) if a["id"] in changed or b["id"] in changed]
     removed=sorted(old_shots.keys()-{s["id"] for s in new["shots"]})
     return {"parent":old["id"],"revision":new["id"],"changed_shots":changed,"removed_shots":removed,

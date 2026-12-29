@@ -77,3 +77,60 @@ The deterministic planner allocates weighted beats to exact integer frame ranges
 with stable tie-breaking. The revision command reports changed shots, affected
 cut boundaries and editorial invalidation; it doesn't silently reuse artifacts.
 Creative beats are supplied by the user, not hallucinated by a simulated agent.
+
+## ACE 0.2 — production intelligence and experimental qualification
+
+This release connects additional local-first capabilities to the existing production kernel.
+
+| Capability | Implemented behavior | Boundary |
+|---|---|---|
+| Cinematic world state and temporal knowledge graph | Authored immutable identities, locked attributes, explicit preconditions and state transitions, reference closure and shot snapshots | Not inferred physical-world understanding |
+| Pixel critic | Bounded decoded RGB samples, luminance, clipping, contrast and temporal-change flags, artifact-hashed reports | No semantic, facial identity, physics or audio critic |
+| Surgical regeneration | Explicit parent plan, exact input/toolchain fingerprint, copy and reprobe unchanged offline takes, rerender changed inputs | GPU reuse disabled; no automatic paid regeneration |
+| Creative genome | Deduplicated human ratings grouped by model and task cohort, shrunk estimate and observations | Not a causal quality model |
+| Model router | Validates authorization, duration, reference count, budget and hardware offers; exposes cohort evidence | Advisory only; offer data is operator supplied |
+| Counterfactual editing | Permutes full shot order, retains duration, validates world transitions; new plan requires approval | No automated creative ranking |
+| GPU scheduler | Native Linux GPU inventory and in-root process lock, free-memory admission, isolated device selection | No cluster scheduler or verified GPU deployment |
+| Recursive improvement | Hash-bound protocol, fixed case list, one-sided paired sign test, regression and completeness gates | Ratings operator-supplied; advisory only, no automatic promotion |
+| Audience intelligence | Digest-bound aggregate funnel data, consistency checks, small-cohort suppression | No live social-platform ingestion or personal tracking |
+| Dataset and studio memory | Revocable explicit grant, verified media and critic, human labels, artifact deduplication, lineage-grouped holdout split, metadata-only export | No training/weight updates or media export |
+
+```bash
+python -m ace world examples/world.json
+HASH=$(python -m ace init examples/world.json)
+python -m ace approve persistent-world "$HASH"
+python -m ace run persistent-world
+python -m ace route persistent-world s01 examples/offers.json
+python -m ace review persistent-world s01 reviewer-1 4 "Clear staging"
+python -m ace genome
+python -m ace operations
+python -m ace dataset-grant persistent-world "$HASH" allow
+python -m ace dataset
+python -m ace dataset-grant persistent-world "$HASH" revoke
+python -m ace counterfactual examples/vertical.json first-light-alt s02 s01 s03 s04 > alt.json
+```
+
+A counterfactual can only be initialized once its parent exists. For a surgical revision,
+edit a copy of the original spec, set a unique project ID and `parent` to the original
+project ID; retain unchanged shot IDs. Both projects must be explicitly approved.
+The revision planner includes world snapshot changes in its invalidation cone.
+The renderer validates input hashes, isolates reused artifacts and regenerates if the
+parent artifact fails integrity or the render fingerprint changes. Older 0.1 artifacts
+lacking render keys are intentionally ineligible for reuse.
+
+Operational telemetry stores render attempt duration and outcome transactionally with
+task completion. Budget values are estimated reservation amounts, never actual billed
+spend. The GPU admission path requires Linux, NVIDIA tools, an authorized checkout and
+native hardware; it does not reserve machines or provision infrastructure. Its lock
+is specific to one ACE root and does not prevent unrelated GPU applications from
+starting. Subprocess timeouts terminate the POSIX process group; explicit project
+cancellation still fences completions rather than immediately killing the subprocess.
+
+`register-experiment protocol.json` produces a protocol/hash bundle, and
+`qualify-experiment registration.json observations.json` evaluates the fixed holdout
+case list. Ratings and evidence digests are operator assertions, not independent
+attestations; the evaluation cannot activate a model or modify code. A preregistration
+hash detects changes relative to a trusted saved registration, not a malicious
+replacement of both protocol and digest. Dataset grants authorize metadata export only;
+revocation prevents future exports and cannot retract prior local exports.
+Audience reports accept only operator-provided aggregated windows, not live platform data.

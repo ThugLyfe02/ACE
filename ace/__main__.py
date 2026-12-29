@@ -6,6 +6,9 @@ from .store import Ledger
 from .engine import work
 from .feedback import record, insights
 from .planner import compile_brief, revision_plan
+from .world import temporal_graph
+from .intelligence import genome, route, operational_report, grant_dataset, dataset, record_audience, audience_report
+from .experiments import counterfactual, preregister, qualify
 
 def main():
     parser=argparse.ArgumentParser(prog="ace")
@@ -21,7 +24,24 @@ def main():
     sub.add_parser("insights")
     plan=sub.add_parser("plan"); plan.add_argument("brief",type=Path)
     revision=sub.add_parser("revision"); revision.add_argument("old",type=Path); revision.add_argument("new",type=Path)
+    def file_arg(command,name):
+        command.add_argument(name,type=Path)
+    world=sub.add_parser("world"); file_arg(world,"spec")
+    edit=sub.add_parser("counterfactual"); file_arg(edit,"spec"); edit.add_argument("new_id"); edit.add_argument("order",nargs="+")
+    exp=sub.add_parser("register-experiment"); file_arg(exp,"protocol")
+    test=sub.add_parser("qualify-experiment"); file_arg(test,"registration"); file_arg(test,"observations")
+    sub.add_parser("genome"); sub.add_parser("operations"); sub.add_parser("dataset")
+    routing=sub.add_parser("route"); routing.add_argument("project"); routing.add_argument("shot"); file_arg(routing,"offers")
+    grant=sub.add_parser("dataset-grant"); grant.add_argument("project"); grant.add_argument("digest"); grant.add_argument("decision",choices=["allow","revoke"])
+    aud=sub.add_parser("audience-record"); aud.add_argument("project"); file_arg(aud,"event")
+    report=sub.add_parser("audience-report"); report.add_argument("project")
     args=parser.parse_args()
+    def read(path): return json.loads(path.read_text(encoding="utf-8"))
+    def emit(value): print(json.dumps(value,indent=2))
+    if args.cmd=="world": emit(temporal_graph(validate(read(args.spec)))); return
+    if args.cmd=="counterfactual": emit(counterfactual(read(args.spec),args.new_id,args.order)); return
+    if args.cmd=="register-experiment": emit(preregister(read(args.protocol))); return
+    if args.cmd=="qualify-experiment": emit(qualify(read(args.registration),read(args.observations))); return
     if args.cmd=="plan":
         print(json.dumps(compile_brief(json.loads(args.brief.read_text())),indent=2)); return
     if args.cmd=="revision":
@@ -33,7 +53,17 @@ def main():
         print(ledger.create(spec)); return
     if args.cmd=="insights":
         print(json.dumps(insights(ledger),indent=2)); return
+    if args.cmd=="genome": emit(genome(ledger)); return
+    if args.cmd=="operations": emit(operational_report(ledger)); return
+    if args.cmd=="dataset": emit(dataset(ledger,root)); return
     p=args.project
+    if args.cmd=="route":
+        project=ledger.project(p); spec=json.loads(project["spec"])
+        shot=next(s for s in spec["shots"] if s["id"]==args.shot)
+        emit(route(ledger,spec,shot,read(args.offers),project["budget"]-project["spent"])); return
+    if args.cmd=="dataset-grant": grant_dataset(ledger,p,args.digest,args.decision=="allow"); return
+    if args.cmd=="audience-record": record_audience(ledger,root,p,read(args.event)); return
+    if args.cmd=="audience-report": emit(audience_report(ledger,p)); return
     if args.cmd=="review": record(ledger,root,p,args.shot,args.reviewer,args.rating,args.note)
     elif args.cmd=="approve": ledger.approve(p,args.digest)
     elif args.cmd=="cancel": ledger.cancel(p)

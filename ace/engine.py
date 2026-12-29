@@ -1,8 +1,12 @@
 """Execute a task DAG, check actual artifacts, and publish only local evidence."""
 from __future__ import annotations
 import json
+import time
 from pathlib import Path
 from .contracts import canonical, contained, file_hash, validate_assets
+from .world import compile_world, effective_shot, temporal_graph
+from .critic import critique
+from .reuse import reuse_take, render_key
 from .media import assemble,boundary,probe,render_animatic,render_magi,verified
 
 def write_json(path,value):
@@ -20,23 +24,34 @@ def process(ledger,p,task,root):
     validate_assets(spec,root)
     def ev(t): return ledger.evidence(p,t)
     if stage=="plan":
-        return write_json(out/"plan.json",{"project":spec,"timing":"half-open","mode":"silent"})
+        return write_json(out/"plan.json",{"project":spec,"timing":"half-open","mode":"silent","world_graph":temporal_graph(spec)})
     if stage=="render":
         verified(ev("plan"),root)
         shot=shots[ids[0]]
         clip=out/"take.mp4"
-        (render_animatic(shot,fmt,clip) if shot["provider"]=="animatic" else render_magi(shot,spec,root,clip))
-        return probe(clip,fmt,shot["end"]-shot["start"])
+        reused=reuse_take(ledger,spec,shot,root,clip)
+        if reused: return reused
+        effective=effective_shot(shot,compile_world(spec).get(shot["id"]))
+        (render_animatic(effective,fmt,clip) if shot["provider"]=="animatic" else render_magi(effective,spec,root,clip))
+        result=probe(clip,fmt,shot["end"]-shot["start"])
+        if shot["provider"]=="animatic": result["render_key"]=render_key(spec,shot)
+        return result
     if stage=="inspect":
         shot=shots[ids[0]]
         media=verified(ev("render:"+ids[0]),root)
-        return probe(media,fmt,shot["end"]-shot["start"])
+        evidence=probe(media,fmt,shot["end"]-shot["start"])
+        report=critique(evidence,root)
+        evidence["critic"]=write_json(out/"critic.json",report)
+        return evidence
     if stage=="boundary":
         a,b=(shots[i] for i in ids)
         left,right=(verified(ev("inspect:"+i),root) for i in ids)
         return write_json(out/"boundary.json",boundary(left,right,fmt,a,b))
     if stage=="edit":
         paths=[verified(ev("inspect:"+s["id"]),root) for s in spec["shots"]]
+        for s in spec["shots"]:
+            evidence=ev("inspect:"+s["id"])
+            if "critic" in evidence: verified(evidence["critic"],root)
         for a,b in zip(spec["shots"],spec["shots"][1:]):
             verified(ev("boundary:"+a["id"]+":"+b["id"]),root)
         master=out/"edit.mp4"; assemble(paths,fmt,master)
@@ -50,17 +65,23 @@ def process(ledger,p,task,root):
         return report
     if stage=="release":
         path=verified(ev("qc"),root)
+        for t in ledger.tasks(p):
+            if t["status"]!="done": continue
+            artifact=json.loads(t["result"])
+            verified(artifact,root)
+            if "critic" in artifact: verified(artifact["critic"],root)
         # No external publishing. A candidate manifest is local, not a human sign-off.
         return write_json(out/"candidate.json",{"project":p,"spec_sha256":ledger.project(p)["spec_hash"],"master":str(path),"sha256":file_hash(path),"status":"awaiting human creative approval","tasks":[{"id":t["id"],"result":json.loads(t["result"])} for t in ledger.tasks(p) if t["status"]=="done"]})
     raise ValueError("unknown task")
 
 def work(ledger,p,root):
     while (task:=ledger.claim(p)) is not None:
+        started=time.monotonic_ns()
         try:
             result=process(ledger,p,task,root)
         except Exception as exc:
             # Do not store provider stderr or credentials in the event log.
-            ledger.finish(p,task["id"],task["token"],error=type(exc).__name__+": "+(str(exc)[:400] if isinstance(exc,(ValueError,RuntimeError)) else "execution failed"))
+            ledger.finish(p,task["id"],task["token"],error=type(exc).__name__+": "+(str(exc)[:400] if isinstance(exc,(ValueError,RuntimeError)) else "execution failed"),elapsed_ms=(time.monotonic_ns()-started)//1_000_000)
         else:
-            ledger.finish(p,task["id"],task["token"],result=result)
+            ledger.finish(p,task["id"],task["token"],result=result,elapsed_ms=(time.monotonic_ns()-started)//1_000_000)
     return ledger.tasks(p)

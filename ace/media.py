@@ -3,13 +3,27 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import signal
 import sys
 from fractions import Fraction
 from pathlib import Path
 from .contracts import file_hash, contained
 
 def run(args, timeout=1200, cwd=None, env=None):
-    return subprocess.run([str(a) for a in args], check=True, capture_output=True, timeout=timeout, cwd=cwd, env=env).stdout
+    command=[str(a) for a in args]
+    with subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,cwd=cwd,env=env,
+                          start_new_session=os.name=="posix") as process:
+        try:
+            stdout,stderr=process.communicate(timeout=timeout)
+        except BaseException:
+            if os.name=="posix":
+                try: os.killpg(process.pid,signal.SIGKILL)
+                except ProcessLookupError: pass
+            else: process.kill()
+            process.wait()
+            raise
+        if process.returncode: raise subprocess.CalledProcessError(process.returncode,command,stdout,stderr)
+        return stdout
 
 def probe(path, fmt, frames):
     path=Path(path)
@@ -72,7 +86,10 @@ def render_magi(shot,spec,root,out):
         ref=contained(root,a["path"])
         if ref.suffix.lower() not in (".png",".jpg",".jpeg",".webp"): raise ValueError("only image references supported")
         args+=["--image",ref]
-    run(args,timeout=3300,cwd=repo)
+    from .resources import local_gpu_slot
+    with local_gpu_slot(root,provider) as devices:
+        worker_env=dict(os.environ,CUDA_VISIBLE_DEVICES=",".join(map(str,devices)))
+        run(args,timeout=3300,cwd=repo,env=worker_env)
     choices=list(raw.rglob("*.mp4"))
     if len(choices)!=1: raise ValueError("expected exactly one upstream clip")
     # Normalize timeline format and strip generated audio. Never pad a short take.

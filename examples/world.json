@@ -1,0 +1,126 @@
+{
+  "id": "persistent-world",
+  "brief": "A quiet abstract motion study progressing from darkness toward an illuminated horizon. Offline technical animatic.",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 24,
+    "frames": 432
+  },
+  "budget_cents": 0,
+  "shots": [
+    {
+      "id": "s01",
+      "start": 0,
+      "end": 96,
+      "prompt": "Establish a dark field",
+      "look": "midnight blue",
+      "camera": "wide",
+      "provider": "animatic",
+      "world": {
+        "visible": [
+          "signal"
+        ],
+        "require": {
+          "signal": {
+            "position": "start"
+          }
+        },
+        "updates": {
+          "signal": {
+            "position": "phase-1"
+          }
+        }
+      }
+    },
+    {
+      "id": "s02",
+      "start": 96,
+      "end": 204,
+      "prompt": "A geometric form emerges",
+      "look": "deep indigo",
+      "camera": "medium",
+      "provider": "animatic",
+      "world": {
+        "visible": [
+          "signal"
+        ],
+        "require": {
+          "signal": {
+            "position": "phase-1"
+          }
+        },
+        "updates": {
+          "signal": {
+            "position": "phase-2"
+          }
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "start": 204,
+      "end": 324,
+      "prompt": "Light reaches the horizon",
+      "look": "warm amber",
+      "camera": "close",
+      "provider": "animatic",
+      "world": {
+        "visible": [
+          "signal"
+        ],
+        "require": {
+          "signal": {
+            "position": "phase-2"
+          }
+        },
+        "updates": {
+          "signal": {
+            "position": "phase-3"
+          }
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "start": 324,
+      "end": 432,
+      "prompt": "Hold on the completed form",
+      "look": "pale gold",
+      "camera": "wide",
+      "provider": "animatic",
+      "world": {
+        "visible": [
+          "signal"
+        ],
+        "require": {
+          "signal": {
+            "position": "phase-3"
+          }
+        },
+        "updates": {
+          "signal": {
+            "position": "phase-4"
+          }
+        }
+      }
+    }
+  ],
+  "world": {
+    "style": "abstract technical animatic",
+    "entities": [
+      {
+        "id": "signal",
+        "kind": "prop",
+        "identity": "original geometric marker",
+        "initial": {
+          "position": "start",
+          "color": "white"
+        },
+        "locks": [
+          "color"
+        ]
+      }
+    ]
+  }
+}
