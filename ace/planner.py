@@ -22,7 +22,7 @@ def compile_brief(brief):
     beats=brief["beats"]
     if not isinstance(beats,list) or not 1<=len(beats)<=200: raise ValueError("beat count")
     for b in beats:
-        keys(b,("id","weight","prompt","look","camera","provider"),("assets","seed","cost_cents","aspect","transition","world","profile"))
+        keys(b,("id","weight","prompt","look","camera","provider"),("assets","seed","cost_cents","aspect","transition","world","profile","motion"))
     frames=allocate(brief["format"]["frames"],[b["weight"] for b in beats])
     pos=0; shots=[]
     for b,n in zip(beats,frames):

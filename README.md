@@ -143,3 +143,17 @@ New provider lanes: comfy-wan, comfy-ltx, lightx2v-wan and standalone comfy-zima
 The local adapters use approved workflow profiles and require operator-provisioned
 hardware. New CLI: direct, campaign, cost, image-plan, image-run, semantic, frontier.
 The native workers are optional; the offline pipeline remains usable without them.
+
+## ACE 0.4 — efficiency and low-cost production
+
+The existing local render pipeline now verifies frames in one strict decode, reuses
+hash-bound verification for unchanged bytes, caches cut boundary samples, and
+attempts lossless H.264 packet concatenation only for compatible CFR sources.
+The previous re-encoder remains the fallback; final QC is independent.
+
+New features: rights-aware asset bank, immutable identity reference versions,
+CPU-only still animation, draft-to-master approval proposals, evidence-bound repair
+proposals, human acceptance and variant tournaments, and observation-based
+render economics. Run `python -m ace hardware` to inventory local resources.
+See [efficiency and no-rental production](docs/EFFICIENCY.md) for commands,
+measured performance, and remaining qualification gates.

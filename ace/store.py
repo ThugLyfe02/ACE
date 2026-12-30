@@ -84,7 +84,7 @@ class Ledger:
 
     @staticmethod
     def external_render(spec,task):
-        return task.startswith("render:") and any("render:"+s["id"]==task and s["provider"]!="animatic" for s in spec["shots"])
+        return task.startswith("render:") and any("render:"+s["id"]==task and s["provider"] not in ("animatic","image-motion") for s in spec["shots"])
 
     def claim(self,p,lease=3600,now=None):
         now=time.time() if now is None else now

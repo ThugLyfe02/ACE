@@ -70,7 +70,7 @@ def validate(spec):
     if not isinstance(shots, list) or not 1 <= len(shots) <= 200: raise ValueError("shot list")
     pos = 0; seen = set()
     for shot in shots:
-        keys(shot, ("id", "start", "end", "prompt", "look", "camera", "provider"), ("assets", "seed", "cost_cents", "aspect", "transition", "world", "profile"))
+        keys(shot, ("id", "start", "end", "prompt", "look", "camera", "provider"), ("assets", "seed", "cost_cents", "aspect", "transition", "world", "profile", "motion"))
         i = identifier(shot["id"])
         if i in seen: raise ValueError("duplicate shot")
         seen.add(i)
@@ -79,7 +79,7 @@ def validate(spec):
         if shot["start"] != pos or shot["end"] <= pos: raise ValueError("noncontiguous half-open shot range")
         pos = shot["end"]
         for k in ("prompt", "look", "camera"): string(shot[k])
-        if shot["provider"] not in ("animatic", "magi2", "magi2-preview", "comfy-wan", "comfy-ltx", "lightx2v-wan"): raise ValueError("unknown provider")
+        if shot["provider"] not in ("animatic", "magi2", "magi2-preview", "comfy-wan", "comfy-ltx", "lightx2v-wan", "image-motion"): raise ValueError("unknown provider")
         integer(shot.get("seed", 42), 0, 2**32-1)
         integer(shot.get("cost_cents", 0), 0, 100_000_000)
         if shot["provider"] in ("magi2","magi2-preview") and shot.get("cost_cents", 0) <= 0: raise ValueError("GPU cost estimate required")
@@ -90,6 +90,10 @@ def validate(spec):
         elif "profile" in shot: raise ValueError("unexpected profile")
         refs = shot.get("assets", [])
         if not isinstance(refs, list) or any(x not in asset_ids for x in refs): raise ValueError("unknown asset")
+        if shot["provider"]=="image-motion":
+            if len(refs)!=1 or shot.get("motion","push-in") not in ("push-in","pull-out","pan-left","pan-right","hold"):
+                raise ValueError("image-motion requires one still and valid motion preset")
+        elif "motion" in shot: raise ValueError("unexpected motion preset")
         if shot.get("transition", "cut") not in ("cut", "match"): raise ValueError("unknown transition")
         if shot.get("aspect", "16:9") not in ("16:9","9:16","4:3","3:4","1:1","21:9"): raise ValueError("unsupported aspect")
     if pos != fmt["frames"]: raise ValueError("shot coverage does not equal master")

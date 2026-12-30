@@ -15,7 +15,7 @@ def frontier(candidates,minimum_quality_bp,maximum_cost):
         sha(c["evidence"])
         for k,hi in (("quality_bp",10000),("cost_cents",100_000_000),("latency_ms",10**9),("reviewed_takes",10**6)):integer(c[k],0,hi)
         reason=None
-        if c["provider"]=="animatic":reason="not generative"
+        if c["provider"] in ("animatic","image-motion"):reason="not generative"
         elif c["qualification"]!="operator-qualified" or c["reviewed_takes"]<10:reason="insufficient qualified evidence"
         elif c["quality_bp"]<minimum_quality_bp:reason="quality floor"
         elif c["cost_cents"]>maximum_cost:reason="cost ceiling"

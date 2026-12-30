@@ -25,19 +25,37 @@ def run(args, timeout=1200, cwd=None, env=None):
         if process.returncode: raise subprocess.CalledProcessError(process.returncode,command,stdout,stderr)
         return stdout
 
+VALIDATION_VERSION="strict-decode-v2"
+
 def probe(path, fmt, frames):
+    """Header and actual strict decoder frame count in one decode pass."""
     path=Path(path)
     if not path.is_file() or not path.stat().st_size: raise ValueError("missing media")
-    data=json.loads(run(["ffprobe","-v","error","-count_frames","-show_streams","-of","json",path]))
+    before=file_hash(path)
+    data=json.loads(run(["ffprobe","-v","error","-show_streams","-of","json",path]))
     videos=[s for s in data["streams"] if s["codec_type"]=="video"]
     if len(videos)!=1: raise ValueError("expected exactly one video stream")
     v=videos[0]
-    actual=(v["width"],v["height"],Fraction(v["avg_frame_rate"]),int(v["nb_read_frames"]))
-    expected=(fmt["width"],fmt["height"],Fraction(fmt["fps"]),frames)
+    actual=(v["width"],v["height"],Fraction(v["avg_frame_rate"]))
+    expected=(fmt["width"],fmt["height"],Fraction(fmt["fps"]))
     if actual!=expected: raise ValueError(f"format mismatch {actual} != {expected}")
     if any(s["codec_type"]=="audio" for s in data["streams"]): raise ValueError("silent workflow only")
-    run(["ffmpeg","-v","error","-xerror","-threads","1","-i",path,"-f","null","-"])
-    return {"path":str(path.resolve()),"sha256":file_hash(path),"frames":frames,"width":actual[0],"height":actual[1],"fps":fmt["fps"],"codec":v["codec_name"]}
+    progress=run(["ffmpeg","-v","error","-xerror","-threads","1","-i",path,"-map","0:v:0",
+                  "-fps_mode","passthrough","-nostats","-progress","pipe:1","-f","null","-"]).decode()
+    counts=[int(line.split("=",1)[1]) for line in progress.splitlines() if line.startswith("frame=")]
+    if not counts or counts[-1]!=frames or "progress=end" not in progress:
+        raise ValueError(f"decoded frame count mismatch: {counts[-1] if counts else None} != {frames}")
+    if before!=file_hash(path): raise ValueError("media changed during decode")
+    return {"path":str(path.resolve()),"sha256":before,"frames":frames,"width":actual[0],"height":actual[1],
+            "fps":fmt["fps"],"codec":v["codec_name"],"validation":VALIDATION_VERSION}
+
+def checked_evidence(result,root,fmt,frames):
+    """Reuse strict full-decode evidence only after checking the exact bytes."""
+    path=verified(result,root)
+    if result.get("validation")==VALIDATION_VERSION and all(result.get(k)==v for k,v in
+        (("frames",frames),("width",fmt["width"]),("height",fmt["height"]),("fps",fmt["fps"]))):
+        return {k:result[k] for k in ("path","sha256","frames","width","height","fps","codec","validation")}
+    return probe(path,fmt,frames)
 
 def verified(result,root):
     path=contained(root,result["path"])
@@ -102,6 +120,10 @@ def boundary(a,b,fmt,left,right):
     def pixels(path,index):
         return run(["ffmpeg","-v","error","-i",path,"-vf",f"select=eq(n\\,{index}),scale=32:32","-frames:v","1","-pix_fmt","rgb24","-f","rawvideo","-"])
     x,y=pixels(a,left["end"]-left["start"]-1),pixels(b,0)
+    if len(x)!=3072 or len(y)!=3072: raise ValueError("missing boundary frame")
+    return boundary_pixels(x,y,left,right)
+
+def boundary_pixels(x,y,left,right):
     if len(x)!=3072 or len(y)!=3072: raise ValueError("missing boundary frame")
     diff=sum(abs(i-j) for i,j in zip(x,y))/(len(x)*255)
     if right.get("transition")=="match" and diff>0.25: raise ValueError(f"match cut color-distance {diff:.3f} exceeds 0.25")

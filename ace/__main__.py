@@ -14,6 +14,9 @@ from .images import validate_image,image_job
 from .contracts import digest
 from .semantic import evaluate,DIMENSIONS
 from .qualification import frontier
+from .hardware import inventory as host_inventory,strategy
+from .assets import ingest,asset,identity_version,identity_get,visual_signature
+from .production import accept,record_cost,economics,tournament,master_plan,repair_plan
 
 def main():
     parser=argparse.ArgumentParser(prog="ace")
@@ -48,6 +51,18 @@ def main():
     image=sub.add_parser("image-run"); file_arg(image,"plan"); image.add_argument("approval")
     sem=sub.add_parser("semantic"); sem.add_argument("project"); sem.add_argument("shot"); sem.add_argument("revision"); sem.add_argument("dimensions",nargs="+",choices=DIMENSIONS)
     f=sub.add_parser("frontier"); file_arg(f,"candidates"); f.add_argument("quality_bp",type=int); f.add_argument("cost_cents",type=int)
+    sub.add_parser("hardware")
+    bank=sub.add_parser("asset-ingest");file_arg(bank,"record")
+    bank=sub.add_parser("asset-show");bank.add_argument("id")
+    identity=sub.add_parser("identity-create");file_arg(identity,"record")
+    identity=sub.add_parser("identity-show");identity.add_argument("id");identity.add_argument("version",type=int)
+    vis=sub.add_parser("asset-signature");vis.add_argument("id")
+    ac=sub.add_parser("accept");ac.add_argument("project");ac.add_argument("task");ac.add_argument("reviewer");ac.add_argument("decision",choices=["accept","reject"]);ac.add_argument("note")
+    ec=sub.add_parser("economics");ec.add_argument("project")
+    costobs=sub.add_parser("record-cost");costobs.add_argument("project");costobs.add_argument("task");costobs.add_argument("attempt");file_arg(costobs,"cost")
+    tour=sub.add_parser("tournament");tour.add_argument("parent");tour.add_argument("shot");tour.add_argument("children",nargs="+")
+    master=sub.add_parser("master-plan");master.add_argument("parent");master.add_argument("new_id");file_arg(master,"bindings");master.add_argument("budget",type=int)
+    repair=sub.add_parser("repair-plan");repair.add_argument("project");repair.add_argument("new_id");repair.add_argument("shot")
     args=parser.parse_args()
     def read(path): return json.loads(path.read_text(encoding="utf-8"))
     def emit(value): print(json.dumps(value,indent=2))
@@ -66,7 +81,19 @@ def main():
         print(json.dumps(revision_plan(json.loads(args.old.read_text()),json.loads(args.new.read_text())),indent=2)); return
     root=args.root.resolve(); root.mkdir(parents=True,exist_ok=True)
     if args.cmd=="image-run": emit(image_job(root,read(args.plan),args.approval)); return
+    if args.cmd=="hardware":emit(strategy(host_inventory(root)));return
     ledger=Ledger(root/"ledger.sqlite3")
+    if args.cmd=="asset-ingest":emit(ingest(ledger,root,read(args.record)));return
+    if args.cmd=="asset-show":emit(asset(ledger,root,args.id));return
+    if args.cmd=="identity-create":emit(identity_version(ledger,root,read(args.record)));return
+    if args.cmd=="identity-show":emit(identity_get(ledger,root,args.id,args.version));return
+    if args.cmd=="asset-signature":emit(visual_signature(ledger,root,args.id));return
+    if args.cmd=="accept":accept(ledger,root,args.project,args.task,args.reviewer,args.decision,args.note);return
+    if args.cmd=="economics":emit(economics(ledger,root,args.project));return
+    if args.cmd=="record-cost":record_cost(ledger,args.project,args.task,args.attempt,read(args.cost));return
+    if args.cmd=="tournament":emit(tournament(ledger,root,args.parent,args.children,args.shot));return
+    if args.cmd=="master-plan":emit(master_plan(ledger,root,args.parent,args.new_id,read(args.bindings),args.budget));return
+    if args.cmd=="repair-plan":emit(repair_plan(ledger,root,args.project,args.new_id,args.shot));return
     if args.cmd=="init":
         spec=validate(json.loads(args.spec.read_text(encoding="utf-8")))
         print(ledger.create(spec)); return

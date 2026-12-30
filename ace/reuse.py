@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import shutil
 from .contracts import digest, file_hash
-from .media import run, verified, probe
+from .media import run, verified, probe, checked_evidence
 from .world import compile_world, effective_shot
 
 def toolchain():
@@ -40,7 +40,7 @@ def reuse_take(ledger,spec,shot,root,out):
         if ev.get("render_key")!=key: return None
         src=verified(ev,root)
         shutil.copyfile(src,out)
-        copied=probe(out,spec["format"],shot["end"]-shot["start"])
+        copied=checked_evidence(dict(ev,path=str(out.resolve())),root,spec["format"],shot["end"]-shot["start"])
         if copied["sha256"]!=ev["sha256"]: raise ValueError("copy hash mismatch")
     except (ValueError,RuntimeError,OSError):
         out.unlink(missing_ok=True); return None

@@ -1,6 +1,7 @@
 """Execute a task DAG, check actual artifacts, and publish only local evidence."""
 from __future__ import annotations
 import json
+import base64
 import time
 from pathlib import Path
 from .contracts import canonical, contained, file_hash, validate_assets
@@ -8,7 +9,8 @@ from .world import compile_world, effective_shot, temporal_graph
 from .critic import critique
 from .reuse import reuse_take, render_key
 from .localgen import render_local
-from .media import assemble,boundary,probe,render_animatic,render_magi,verified
+from .media import assemble,boundary,boundary_pixels,probe,checked_evidence,render_animatic,render_magi,verified
+from .fastedit import assemble_verified
 
 def write_json(path,value):
     path.write_text(canonical(value)+"\n",encoding="utf-8")
@@ -42,6 +44,9 @@ def process(ledger,p,task,root):
         effective=effective_shot(shot,compile_world(spec).get(shot["id"]))
         receipt=None
         if shot["provider"]=="animatic": render_animatic(effective,fmt,clip)
+        elif shot["provider"]=="image-motion":
+            from .motion import render_motion
+            render_motion(effective,spec,root,clip)
         elif shot["provider"].startswith("comfy-"): receipt=render_local(effective,spec,root,clip)
         elif shot["provider"]=="lightx2v-wan":
             from .lightworker import render_light
@@ -53,15 +58,24 @@ def process(ledger,p,task,root):
         return result
     if stage=="inspect":
         shot=shots[ids[0]]
-        media=verified(ev("render:"+ids[0]),root)
-        evidence=probe(media,fmt,shot["end"]-shot["start"])
-        report=critique(evidence,root)
+        evidence=checked_evidence(ev("render:"+ids[0]),root,fmt,shot["end"]-shot["start"])
+        report=critique(evidence,root,include_boundaries=True)
         evidence["critic"]=write_json(out/"critic.json",report)
         return evidence
     if stage=="boundary":
         a,b=(shots[i] for i in ids)
-        left,right=(verified(ev("inspect:"+i),root) for i in ids)
-        return write_json(out/"boundary.json",boundary(left,right,fmt,a,b))
+        records=[ev("inspect:"+i) for i in ids]
+        left,right=(verified(r,root) for r in records)
+        samples=[]
+        for record,side in zip(records,("last","first")):
+            artifact=record.get("critic")
+            if not artifact: break
+            report=json.loads(verified(artifact,root).read_text())
+            if report.get("artifact")!=record["sha256"]: raise ValueError("critic artifact mismatch")
+            if "boundary_pixels" not in report: break
+            samples.append(base64.b64decode(report["boundary_pixels"][side],validate=True))
+        result=boundary_pixels(*samples,a,b) if len(samples)==2 else boundary(left,right,fmt,a,b)
+        return write_json(out/"boundary.json",result)
     if stage=="edit":
         paths=[verified(ev("inspect:"+s["id"]),root) for s in spec["shots"]]
         for s in spec["shots"]:
@@ -69,9 +83,9 @@ def process(ledger,p,task,root):
             if "critic" in evidence: verified(evidence["critic"],root)
         for a,b in zip(spec["shots"],spec["shots"][1:]):
             verified(ev("boundary:"+a["id"]+":"+b["id"]),root)
-        master=out/"edit.mp4"; assemble(paths,fmt,master)
+        master=out/"edit.mp4"; result=assemble_verified(paths,fmt,master)
         write_json(out/"timeline.json",{"fps":fmt["fps"],"shots":[{"id":s["id"],"start":s["start"],"end":s["end"],"take":ev("inspect:"+s["id"])["sha256"]} for s in spec["shots"]]})
-        return probe(master,fmt,fmt["frames"])
+        return result
     if stage=="qc":
         path=verified(ev("edit"),root)
         report=probe(path,fmt,fmt["frames"])

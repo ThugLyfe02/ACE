@@ -1,6 +1,7 @@
 """Pixel-grounded review with bounded frame samples, no synthetic VLM claims."""
 from __future__ import annotations
 import math
+import base64
 from .media import run, verified
 from .contracts import digest, integer
 
@@ -36,7 +37,7 @@ def metrics(frames):
             "mean_sample_change":round(sum(diffs)/len(diffs),6) if diffs else None,
             "max_sample_change":round(max(diffs),6) if diffs else None}
 
-def critique(evidence,root):
+def critique(evidence,root,include_boundaries=False):
     path=verified(evidence,root); indexes,frames=sample_frames(path,evidence["frames"])
     m=metrics(frames); issues=[]
     if m["max_luma"]<0.025: issues.append("near_black_samples")
@@ -46,4 +47,6 @@ def critique(evidence,root):
         issues.append("near_static_samples")
     report={"version":VERSION,"artifact":evidence["sha256"],"frames_sampled":indexes,"metrics":m,
             "flags":issues,"semantic_judgment":"not assessed","disposition":"human_review" if issues else "no_proxy_flags"}
+    if include_boundaries:
+        report["boundary_pixels"]={"first":base64.b64encode(frames[0]).decode(),"last":base64.b64encode(frames[-1]).decode()}
     return dict(report,report_hash=digest(report))

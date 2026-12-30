@@ -67,7 +67,7 @@ def route(ledger,spec,shot,offers,remaining_cents):
     for offer in offers:
         keys(offer,("provider","enabled","authorized","cost_cents","gpu_count","vram_mb"),("max_cost_cents",))
         p=offer["provider"]
-        if p not in ("animatic","magi2","magi2-preview","comfy-wan","comfy-ltx","lightx2v-wan"): raise ValueError("unknown offer")
+        if p not in ("animatic","magi2","magi2-preview","comfy-wan","comfy-ltx","lightx2v-wan","image-motion"): raise ValueError("unknown offer")
         if type(offer["enabled"]) is not bool or type(offer["authorized"]) is not bool: raise ValueError("invalid authorization")
         for k in ("cost_cents","gpu_count","vram_mb"): integer(offer[k],0,100_000_000)
         n=shot["end"]-shot["start"]; fps=spec["format"]["fps"]
@@ -75,6 +75,7 @@ def route(ledger,spec,shot,offers,remaining_cents):
         if not offer["enabled"] or not offer["authorized"]: reason="not enabled/authorized"
         elif offer["cost_cents"]>remaining_cents: reason="budget"
         elif p in ("magi2","magi2-preview") and offer["cost_cents"]<=0: reason="missing cost estimate"
+        elif p=="image-motion" and len(refs)!=1: reason="one still required"
         elif p!="animatic" and len(refs)>1: reason="unsupported references"
         elif p in ("comfy-wan","comfy-ltx","lightx2v-wan") and not offer["gpu_count"]: reason="local GPU not declared"
         elif p=="magi2-preview" and (n!=10*fps or offer["gpu_count"]<8 or offer["vram_mb"]<80000): reason="preview resource/duration"
@@ -83,7 +84,7 @@ def route(ledger,spec,shot,offers,remaining_cents):
         obs=observed.get((p,canonical(cohort(spec,shot))))
         out.append({"provider":p,"eligible":reason is None,"reason":reason,
                     "estimated_cents":offer["cost_cents"],"evidence":obs,
-                    "mode":"technical proxy" if p=="animatic" else "generative video"})
+                    "mode":"technical proxy" if p=="animatic" else "still animation" if p=="image-motion" else "generative video"})
     # Do not compare proxy to generative providers as though equivalent.
     for r in out:
         r["qualified_for_experiment"]=bool(r["eligible"] and r["evidence"] and r["evidence"]["unique_takes"]>=10)
