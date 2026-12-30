@@ -50,7 +50,9 @@ def process(ledger,p,task,root):
         elif shot["provider"].startswith("comfy-"): receipt=render_local(effective,spec,root,clip)
         elif shot["provider"]=="lightx2v-wan":
             from .lightworker import render_light
-            receipt=render_light(effective,spec,root,clip)
+            from .residency import worker_slot
+            with worker_slot(root):
+                receipt=render_light(effective,spec,root,clip)
         else: render_magi(effective,spec,root,clip)
         result=probe(clip,fmt,shot["end"]-shot["start"])
         if shot["provider"] in ("animatic","image-motion"): result["render_key"]=render_key(spec,shot)

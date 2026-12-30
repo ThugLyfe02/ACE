@@ -34,7 +34,9 @@ def image_job(root,plan,approval,client=None):
     folder.mkdir(parents=True,exist_ok=False)
     (folder/"plan.json").write_text(canonical(plan))
     raw=folder/"raw"; out=folder/"image.png"
-    receipt=execute_comfy(p,plan["prompt"],plan["seed"],raw,ref,client=client)
+    from .residency import worker_slot
+    with worker_slot(root):
+        receipt=execute_comfy(p,plan["prompt"],plan["seed"],raw,ref,client=client)
     details=json.loads(run(["ffprobe","-v","error","-show_streams","-of","json",raw]))
     streams=details["streams"]
     if len(streams)!=1 or (streams[0].get("width"),streams[0].get("height"))!=(plan["width"],plan["height"]):

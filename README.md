@@ -166,3 +166,12 @@ profile measurement, selective patch generation/composition, durable holdout
 trials, profile-level creative memory, consented training corpus manifests and
 matched aggregate audience comparisons. All promotion remains advisory;
 existing hardware and explicit approvals remain the default.
+
+## ACE 0.6 — capital-efficient creative intelligence
+
+[Platform guide](docs/PLATFORM.md): durable actual local workload benchmarking,
+optional pinned CLIP/DETR/RAFT adapters, video near-duplicate retrieval,
+cooperative model worker residency, active review/consent-aware dataset
+curation and verified multi-objective production optimization. Existing
+approved workflows remain intact. Model-dependent paths require independently
+provisioned local weights and runtime qualification.

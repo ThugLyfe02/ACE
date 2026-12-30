@@ -177,6 +177,8 @@ def render_local(shot,spec,root,out):
     native=profile["native"]; fmt=spec["format"]; frames=shot["end"]-shot["start"]
     if native["frames"]*fmt["fps"]<frames*native["fps"]: raise ValueError("native workflow too short")
     raw=out.parent/"worker-output"
-    receipt=execute_comfy(profile,shot["prompt"]+"\nLook: "+shot["look"]+"\nCamera: "+shot["camera"],shot.get("seed",42),raw,_reference(shot,spec,root))
+    from .residency import worker_slot
+    with worker_slot(root):
+        receipt=execute_comfy(profile,shot["prompt"]+"\nLook: "+shot["look"]+"\nCamera: "+shot["camera"],shot.get("seed",42),raw,_reference(shot,spec,root))
     normalize_video(raw,out,fmt,frames)
     return receipt

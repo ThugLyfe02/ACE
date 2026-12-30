@@ -19,6 +19,7 @@ from .assets import ingest,asset,identity_version,identity_get,visual_signature
 from .production import accept,record_cost,economics,tournament,master_plan,repair_plan
 
 from . import perceptual,continuity,calibration,refinement,governance,learning
+from . import video_memory,embedding,vision,residency,benchmark,optimization
 
 def main():
     parser=argparse.ArgumentParser(prog="ace")
@@ -79,6 +80,17 @@ def main():
     sub.add_parser("training-corpus")
     sub.add_parser("creative-genome")
     patchjob=sub.add_parser("refinement-patch-job");file_arg(patchjob,"registration");file_arg(patchjob,"record")
+    for name in ("video-index","video-search","semantic-index","semantic-search","resident-schedule","benchmark-register","active-review","review-queue","optimize"):
+        file_arg(sub.add_parser(name),"record")
+    for name in ("semantic-continuity","learned-vision"):
+        cmd=sub.add_parser(name);cmd.add_argument("project");cmd.add_argument("shot");file_arg(cmd,"record")
+    for name in ("worker-inspect","worker-release-plan"):
+        sub.add_parser(name)
+    sub.add_parser("worker-release").add_argument("approval")
+    for name in ("benchmark-run","benchmark-report"):
+        cmd=sub.add_parser(name);cmd.add_argument("campaign")
+        if name=="benchmark-run":cmd.add_argument("approval")
+    ib=sub.add_parser("benchmark-image");file_arg(ib,"plan");ib.add_argument("approval")
     args=parser.parse_args()
     def read(path): return json.loads(path.read_text(encoding="utf-8"))
     def emit(value): print(json.dumps(value,indent=2))
@@ -97,9 +109,32 @@ def main():
         print(json.dumps(revision_plan(json.loads(args.old.read_text()),json.loads(args.new.read_text())),indent=2)); return
     root=args.root.resolve(); root.mkdir(parents=True,exist_ok=True)
     if args.cmd=="image-run": emit(image_job(root,read(args.plan),args.approval)); return
+    if args.cmd=="benchmark-image":emit(benchmark.image_benchmark(root,read(args.plan),args.approval));return
     if args.cmd=="hardware":emit(strategy(host_inventory(root)));return
     ledger=Ledger(root/"ledger.sqlite3")
+    if args.cmd in ("worker-inspect","worker-release-plan","worker-release"):
+        import os
+        from .localgen import Loopback
+        origin=os.environ.get("ACE_COMFY_URL","http://127.0.0.1:8188")
+        client=Loopback(origin)
+        if args.cmd=="worker-inspect":emit(residency.inspect(client))
+        elif args.cmd=="worker-release-plan":emit(residency.release_plan(client,origin))
+        else:emit(residency.release(root,client,origin,args.approval))
+        return
     commands={
+        "video-index":lambda:video_memory.index(ledger,root,read(args.record)),
+        "video-search":lambda:video_memory.search(ledger,root,read(args.record)),
+        "semantic-index":lambda:embedding.index(ledger,root,read(args.record)),
+        "semantic-search":lambda:embedding.search(ledger,root,read(args.record)),
+        "semantic-continuity":lambda:embedding.temporal(ledger,root,args.project,args.shot,read(args.record)),
+        "learned-vision":lambda:vision.report(ledger,root,args.project,args.shot,read(args.record)),
+        "resident-schedule":lambda:residency.schedule(ledger,root,read(args.record)),
+        "benchmark-register":lambda:benchmark.register(ledger,root,read(args.record)),
+        "benchmark-run":lambda:benchmark.execute(ledger,root,args.campaign,args.approval),
+        "benchmark-report":lambda:benchmark.summary(ledger,root,args.campaign),
+        "active-review":lambda:optimization.priority(ledger,root,read(args.record)),
+        "review-queue":lambda:optimization.review_queue(ledger,root,read(args.record)),
+        "optimize":lambda:optimization.optimize(ledger,root,read(args.record)),
         "perceptual-index":lambda:perceptual.index(ledger,root,read(args.record)),
         "perceptual-search":lambda:perceptual.search(ledger,root,read(args.record)),
         "continuity":lambda:continuity.inspect(ledger,root,args.project,args.shot),
