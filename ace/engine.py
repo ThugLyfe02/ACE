@@ -53,7 +53,7 @@ def process(ledger,p,task,root):
             receipt=render_light(effective,spec,root,clip)
         else: render_magi(effective,spec,root,clip)
         result=probe(clip,fmt,shot["end"]-shot["start"])
-        if shot["provider"]=="animatic": result["render_key"]=render_key(spec,shot)
+        if shot["provider"] in ("animatic","image-motion"): result["render_key"]=render_key(spec,shot)
         if receipt: result["worker"]=receipt
         return result
     if stage=="inspect":

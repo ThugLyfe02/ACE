@@ -18,6 +18,8 @@ from .hardware import inventory as host_inventory,strategy
 from .assets import ingest,asset,identity_version,identity_get,visual_signature
 from .production import accept,record_cost,economics,tournament,master_plan,repair_plan
 
+from . import perceptual,continuity,calibration,refinement,governance,learning
+
 def main():
     parser=argparse.ArgumentParser(prog="ace")
     parser.add_argument("--root",type=Path,default=Path(".ace"))
@@ -63,6 +65,20 @@ def main():
     tour=sub.add_parser("tournament");tour.add_argument("parent");tour.add_argument("shot");tour.add_argument("children",nargs="+")
     master=sub.add_parser("master-plan");master.add_argument("parent");master.add_argument("new_id");file_arg(master,"bindings");master.add_argument("budget",type=int)
     repair=sub.add_parser("repair-plan");repair.add_argument("project");repair.add_argument("new_id");repair.add_argument("shot")
+    for name in ("perceptual-index","perceptual-search","inference-recommend","inference-revision","refinement-plan","trial-register","training-consent","audience-compare"):
+        file_arg(sub.add_parser(name),"record")
+    continuity_cmd=sub.add_parser("continuity");continuity_cmd.add_argument("project");continuity_cmd.add_argument("shot")
+    cuts=sub.add_parser("continuity-cuts");cuts.add_argument("project")
+    measure=sub.add_parser("inference-observe");measure.add_argument("project");measure.add_argument("shot");file_arg(measure,"record")
+    for name in ("refinement-crop","refinement-composite"):
+        cmd=sub.add_parser(name);file_arg(cmd,"record");cmd.add_argument("approval")
+    patch=sub.add_parser("refinement-composite-plan");file_arg(patch,"record");patch.add_argument("patch")
+    for name in ("trial-evaluate","trial-status"):
+        sub.add_parser(name).add_argument("trial")
+    decision=sub.add_parser("trial-decide");decision.add_argument("trial");decision.add_argument("report_sha");decision.add_argument("reviewer");decision.add_argument("decision",choices=["approve","reject"])
+    sub.add_parser("training-corpus")
+    sub.add_parser("creative-genome")
+    patchjob=sub.add_parser("refinement-patch-job");file_arg(patchjob,"registration");file_arg(patchjob,"record")
     args=parser.parse_args()
     def read(path): return json.loads(path.read_text(encoding="utf-8"))
     def emit(value): print(json.dumps(value,indent=2))
@@ -83,6 +99,29 @@ def main():
     if args.cmd=="image-run": emit(image_job(root,read(args.plan),args.approval)); return
     if args.cmd=="hardware":emit(strategy(host_inventory(root)));return
     ledger=Ledger(root/"ledger.sqlite3")
+    commands={
+        "perceptual-index":lambda:perceptual.index(ledger,root,read(args.record)),
+        "perceptual-search":lambda:perceptual.search(ledger,root,read(args.record)),
+        "continuity":lambda:continuity.inspect(ledger,root,args.project,args.shot),
+        "continuity-cuts":lambda:continuity.cut_report(ledger,root,args.project),
+        "inference-observe":lambda:calibration.observe(ledger,root,args.project,args.shot,read(args.record)),
+        "inference-recommend":lambda:calibration.recommend(ledger,root,read(args.record)),
+        "inference-revision":lambda:calibration.revision(ledger,root,read(args.record)),
+        "refinement-plan":lambda:refinement.plan(ledger,root,read(args.record)),
+        "refinement-crop":lambda:refinement.crop(ledger,root,read(args.record),args.approval),
+        "refinement-composite-plan":lambda:refinement.composite_plan(ledger,root,read(args.record),args.patch),
+        "refinement-composite":lambda:refinement.composite(ledger,root,read(args.record),args.approval),
+        "trial-register":lambda:governance.register(ledger,read(args.record)),
+        "trial-evaluate":lambda:governance.evaluate(ledger,root,args.trial),
+        "trial-decide":lambda:governance.decide(ledger,root,args.trial,args.report_sha,args.reviewer,args.decision),
+        "trial-status":lambda:governance.status(ledger,root,args.trial),
+        "training-consent":lambda:learning.consent(ledger,root,read(args.record)),
+        "creative-genome":lambda:learning.creative_genome(ledger,root),
+        "refinement-patch-job":lambda:refinement.patch_job(ledger,root,read(args.registration),read(args.record)),
+        "training-corpus":lambda:learning.corpus(ledger,root),
+        "audience-compare":lambda:learning.audience_compare(ledger,root,read(args.record)),
+    }
+    if args.cmd in commands:emit(commands[args.cmd]());return
     if args.cmd=="asset-ingest":emit(ingest(ledger,root,read(args.record)));return
     if args.cmd=="asset-show":emit(asset(ledger,root,args.id));return
     if args.cmd=="identity-create":emit(identity_version(ledger,root,read(args.record)));return

@@ -157,3 +157,12 @@ proposals, human acceptance and variant tournaments, and observation-based
 render economics. Run `python -m ace hardware` to inventory local resources.
 See [efficiency and no-rental production](docs/EFFICIENCY.md) for commands,
 measured performance, and remaining qualification gates.
+
+## ACE 0.5 — compounding production evidence
+
+See [compounding production evidence](docs/COMPOUNDING.md) for scoped perceptual
+image retrieval, exact still-motion reuse, spatiotemporal diagnostics, local
+profile measurement, selective patch generation/composition, durable holdout
+trials, profile-level creative memory, consented training corpus manifests and
+matched aggregate audience comparisons. All promotion remains advisory;
+existing hardware and explicit approvals remain the default.

@@ -104,6 +104,10 @@ def grant_dataset(ledger,p,approved_hash,allow):
     if type(allow) is not bool: raise ValueError("explicit grant required")
     with ledger.tx():
         row=ledger.project(p)
+        if allow and ledger.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trial_cases'").fetchone():
+            from .governance import lineage
+            if ledger.db.execute("SELECT 1 FROM trial_cases WHERE lineage=?",(lineage(ledger,p),)).fetchone():
+                raise ValueError("holdout lineage reserved; dataset export forbidden")
         if row["spec_hash"]!=approved_hash or row["approved"]!=approved_hash or row["cancelled"]:
             raise ValueError("grant requires exact active approved spec")
         ledger.db.execute("INSERT INTO dataset_grants VALUES(?,?,?,?) ON CONFLICT(project) DO UPDATE SET spec_hash=excluded.spec_hash,granted=excluded.granted,ts=excluded.ts",

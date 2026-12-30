@@ -1,6 +1,8 @@
 """Host inventory and no-rental admission recommendations."""
 from __future__ import annotations
 import os
+import hashlib
+import uuid
 import platform
 import shutil
 from pathlib import Path
@@ -26,8 +28,12 @@ def inventory(root):
         try:
             from .resources import inventory as nvidia
             devices=nvidia()
+            import csv
+            raw=run(["nvidia-smi","--query-gpu=index,uuid,name","--format=csv,noheader,nounits"],timeout=15).decode()
+            info={int(i.strip()):{"uuid":u.strip(),"name":n.strip()} for i,u,n in csv.reader(raw.splitlines())}
+            for device in devices:device.update(info.get(device["index"],{}))
         except Exception: pass
-    return {"os":system,"architecture":arch,"cpu_threads":cpus,"memory_mib":ram//2**20 if ram else None,
+    return {"host_id":hashlib.sha256(str(uuid.getnode()).encode()).hexdigest(),"os":system,"architecture":arch,"cpu_threads":cpus,"memory_mib":ram//2**20 if ram else None,
             "disk_free_mib":shutil.disk_usage(root).free//2**20,"nvidia":devices,
             "apple_unified_memory":system=="Darwin" and arch=="arm64"}
 
