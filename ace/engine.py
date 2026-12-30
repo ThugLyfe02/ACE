@@ -7,6 +7,7 @@ from .contracts import canonical, contained, file_hash, validate_assets
 from .world import compile_world, effective_shot, temporal_graph
 from .critic import critique
 from .reuse import reuse_take, render_key
+from .localgen import render_local
 from .media import assemble,boundary,probe,render_animatic,render_magi,verified
 
 def write_json(path,value):
@@ -24,6 +25,13 @@ def process(ledger,p,task,root):
     validate_assets(spec,root)
     def ev(t): return ledger.evidence(p,t)
     if stage=="plan":
+        for shot in spec["shots"]:
+            if shot["provider"].startswith("comfy-"):
+                from .localgen import load_profile
+                load_profile(root,shot["profile"],shot["provider"])
+            elif shot["provider"]=="lightx2v-wan":
+                from .lightworker import validated_profile
+                validated_profile(root,shot["profile"])
         return write_json(out/"plan.json",{"project":spec,"timing":"half-open","mode":"silent","world_graph":temporal_graph(spec)})
     if stage=="render":
         verified(ev("plan"),root)
@@ -32,9 +40,16 @@ def process(ledger,p,task,root):
         reused=reuse_take(ledger,spec,shot,root,clip)
         if reused: return reused
         effective=effective_shot(shot,compile_world(spec).get(shot["id"]))
-        (render_animatic(effective,fmt,clip) if shot["provider"]=="animatic" else render_magi(effective,spec,root,clip))
+        receipt=None
+        if shot["provider"]=="animatic": render_animatic(effective,fmt,clip)
+        elif shot["provider"].startswith("comfy-"): receipt=render_local(effective,spec,root,clip)
+        elif shot["provider"]=="lightx2v-wan":
+            from .lightworker import render_light
+            receipt=render_light(effective,spec,root,clip)
+        else: render_magi(effective,spec,root,clip)
         result=probe(clip,fmt,shot["end"]-shot["start"])
         if shot["provider"]=="animatic": result["render_key"]=render_key(spec,shot)
+        if receipt: result["worker"]=receipt
         return result
     if stage=="inspect":
         shot=shots[ids[0]]

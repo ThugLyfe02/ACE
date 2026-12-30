@@ -9,6 +9,11 @@ from .planner import compile_brief, revision_plan
 from .world import temporal_graph
 from .intelligence import genome, route, operational_report, grant_dataset, dataset, record_audience, audience_report
 from .experiments import counterfactual, preregister, qualify
+from .campaign import director,campaign,cost_estimate
+from .images import validate_image,image_job
+from .contracts import digest
+from .semantic import evaluate,DIMENSIONS
+from .qualification import frontier
 
 def main():
     parser=argparse.ArgumentParser(prog="ace")
@@ -35,9 +40,22 @@ def main():
     grant=sub.add_parser("dataset-grant"); grant.add_argument("project"); grant.add_argument("digest"); grant.add_argument("decision",choices=["allow","revoke"])
     aud=sub.add_parser("audience-record"); aud.add_argument("project"); file_arg(aud,"event")
     report=sub.add_parser("audience-report"); report.add_argument("project")
+    d=sub.add_parser("direct"); file_arg(d,"brief")
+    c=sub.add_parser("campaign"); file_arg(c,"spec"); file_arg(c,"variants"); c.add_argument("budget",type=int)
+    cost=sub.add_parser("cost"); cost.add_argument("watts",type=int); cost.add_argument("seconds",type=int)
+    cost.add_argument("cents_kwh",type=int); cost.add_argument("--hardware-cents-hour",type=int,default=0)
+    image=sub.add_parser("image-plan"); file_arg(image,"plan")
+    image=sub.add_parser("image-run"); file_arg(image,"plan"); image.add_argument("approval")
+    sem=sub.add_parser("semantic"); sem.add_argument("project"); sem.add_argument("shot"); sem.add_argument("revision"); sem.add_argument("dimensions",nargs="+",choices=DIMENSIONS)
+    f=sub.add_parser("frontier"); file_arg(f,"candidates"); f.add_argument("quality_bp",type=int); f.add_argument("cost_cents",type=int)
     args=parser.parse_args()
     def read(path): return json.loads(path.read_text(encoding="utf-8"))
     def emit(value): print(json.dumps(value,indent=2))
+    if args.cmd=="frontier": emit(frontier(read(args.candidates),args.quality_bp,args.cost_cents)); return
+    if args.cmd=="direct": emit(director(read(args.brief))); return
+    if args.cmd=="campaign": emit(campaign(read(args.spec),read(args.variants),args.budget)); return
+    if args.cmd=="cost": emit(cost_estimate(args.watts,args.seconds,args.cents_kwh,args.hardware_cents_hour)); return
+    if args.cmd=="image-plan": emit({"plan_sha256":digest(validate_image(read(args.plan)))}); return
     if args.cmd=="world": emit(temporal_graph(validate(read(args.spec)))); return
     if args.cmd=="counterfactual": emit(counterfactual(read(args.spec),args.new_id,args.order)); return
     if args.cmd=="register-experiment": emit(preregister(read(args.protocol))); return
@@ -47,6 +65,7 @@ def main():
     if args.cmd=="revision":
         print(json.dumps(revision_plan(json.loads(args.old.read_text()),json.loads(args.new.read_text())),indent=2)); return
     root=args.root.resolve(); root.mkdir(parents=True,exist_ok=True)
+    if args.cmd=="image-run": emit(image_job(root,read(args.plan),args.approval)); return
     ledger=Ledger(root/"ledger.sqlite3")
     if args.cmd=="init":
         spec=validate(json.loads(args.spec.read_text(encoding="utf-8")))
@@ -57,6 +76,7 @@ def main():
     if args.cmd=="operations": emit(operational_report(ledger)); return
     if args.cmd=="dataset": emit(dataset(ledger,root)); return
     p=args.project
+    if args.cmd=="semantic": emit(evaluate(ledger,root,p,args.shot,args.revision,args.dimensions)); return
     if args.cmd=="route":
         project=ledger.project(p); spec=json.loads(project["spec"])
         shot=next(s for s in spec["shots"] if s["id"]==args.shot)

@@ -82,6 +82,10 @@ class Ledger:
             self.db.execute("UPDATE tasks SET status='cancelled',token=NULL WHERE project=? AND status IN ('pending','running')",(p,))
             self.event(p,None,"cancelled")
 
+    @staticmethod
+    def external_render(spec,task):
+        return task.startswith("render:") and any("render:"+s["id"]==task and s["provider"]!="animatic" for s in spec["shots"])
+
     def claim(self,p,lease=3600,now=None):
         now=time.time() if now is None else now
         if lease <= 0: raise ValueError("invalid lease")
@@ -91,7 +95,7 @@ class Ledger:
             spec=json.loads(row["spec"]); limit=spec.get("max_attempts",2)
             for t in self.tasks(p):
                 if t["status"]=="running" and t["lease_until"]<=now:
-                    status="failed" if t["attempts"]>=limit or t["cost"] else "pending"
+                    status="failed" if t["attempts"]>=limit or t["cost"] or self.external_render(spec,t["id"]) else "pending"
                     self.db.execute("UPDATE tasks SET status=?,token=NULL,error='lease expired' WHERE project=? AND id=?",(status,p,t["id"]))
                     self.event(p,t["id"],"expired",{"disposition":status})
             tasks=self.tasks(p); statuses={t["id"]:t["status"] for t in tasks}
@@ -121,7 +125,7 @@ class Ledger:
                 raise RuntimeError("stale or cancelled worker")
             if error:
                 limit=json.loads(project["spec"]).get("max_attempts",2)
-                status="pending" if row["attempts"]<limit and not row["cost"] else "failed"
+                status="pending" if row["attempts"]<limit and not row["cost"] and not self.external_render(json.loads(project["spec"]),task) else "failed"
             elif result is not None: status="done"
             else: raise ValueError("completion requires result or error")
             self.db.execute("UPDATE tasks SET status=?,result=?,error=?,token=NULL WHERE project=? AND id=?",

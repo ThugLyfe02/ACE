@@ -134,3 +134,12 @@ hash detects changes relative to a trusted saved registration, not a malicious
 replacement of both protocol and digest. Dataset grants authorize metadata export only;
 revocation prevents future exports and cannot retract prior local exports.
 Audience reports accept only operator-provided aggregated windows, not live platform data.
+
+## ACE 0.3 — local-first generation and research integration
+
+See [local generation](docs/LOCAL_GENERATION.md) for six investigated upstream
+repositories, exact setup contracts and cost/security/licensing tradeoffs.
+New provider lanes: comfy-wan, comfy-ltx, lightx2v-wan and standalone comfy-zimage.
+The local adapters use approved workflow profiles and require operator-provisioned
+hardware. New CLI: direct, campaign, cost, image-plan, image-run, semantic, frontier.
+The native workers are optional; the offline pipeline remains usable without them.

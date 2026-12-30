@@ -67,15 +67,16 @@ def route(ledger,spec,shot,offers,remaining_cents):
     for offer in offers:
         keys(offer,("provider","enabled","authorized","cost_cents","gpu_count","vram_mb"),("max_cost_cents",))
         p=offer["provider"]
-        if p not in ("animatic","magi2","magi2-preview"): raise ValueError("unknown offer")
+        if p not in ("animatic","magi2","magi2-preview","comfy-wan","comfy-ltx","lightx2v-wan"): raise ValueError("unknown offer")
         if type(offer["enabled"]) is not bool or type(offer["authorized"]) is not bool: raise ValueError("invalid authorization")
         for k in ("cost_cents","gpu_count","vram_mb"): integer(offer[k],0,100_000_000)
         n=shot["end"]-shot["start"]; fps=spec["format"]["fps"]
         refs=set(shot.get("assets",[])+compile_world(spec).get(shot["id"],{}).get("references",[]))
         if not offer["enabled"] or not offer["authorized"]: reason="not enabled/authorized"
         elif offer["cost_cents"]>remaining_cents: reason="budget"
-        elif p!="animatic" and offer["cost_cents"]<=0: reason="missing cost estimate"
+        elif p in ("magi2","magi2-preview") and offer["cost_cents"]<=0: reason="missing cost estimate"
         elif p!="animatic" and len(refs)>1: reason="unsupported references"
+        elif p in ("comfy-wan","comfy-ltx","lightx2v-wan") and not offer["gpu_count"]: reason="local GPU not declared"
         elif p=="magi2-preview" and (n!=10*fps or offer["gpu_count"]<8 or offer["vram_mb"]<80000): reason="preview resource/duration"
         elif p=="magi2" and (n%fps or not fps<=n<=30*fps or offer["gpu_count"]<8 or offer["vram_mb"]<240000): reason="full model resource/duration"
         else: reason=None
